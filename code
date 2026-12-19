@@ -1,0 +1,86 @@
+#include <LiquidCrystal.h>
+#include <Servo.h>
+
+// LCD pins: RS, E, D4, D5, D6, D7
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);
+Servo nozzle;
+
+const int flamePin  = 7;
+const int buzzerPin = 8;
+const int relayPin  = 9;
+const int servoPin  = 10;
+
+// If your relay works the opposite way, swap these two
+#define RELAY_ON  LOW
+#define RELAY_OFF HIGH
+
+bool fireShown = false;   // remembers what the LCD is showing
+
+void showSafe() {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("No Fire");
+  lcd.setCursor(0, 1);
+  lcd.print("System Safe");
+}
+
+void showFire() {
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("FIRE DETECTED!");
+  lcd.setCursor(0, 1);
+  lcd.print("Pump ON");
+}
+
+void setup() {
+  pinMode(flamePin, INPUT);
+  pinMode(buzzerPin, OUTPUT);
+  pinMode(relayPin, OUTPUT);
+
+  digitalWrite(relayPin, RELAY_OFF);
+  digitalWrite(buzzerPin, LOW);
+
+  nozzle.attach(servoPin);
+  nozzle.write(90);          // start in the middle
+
+  lcd.begin(16, 2);
+  lcd.print("Fire Fighting");
+  lcd.setCursor(0, 1);
+  lcd.print("System Ready");
+  delay(2000);
+  showSafe();
+}
+
+void loop() {
+  bool fire = (digitalRead(flamePin) == LOW);   // most sensors give LOW on flame
+
+  if (fire) {
+    if (!fireShown) {
+      showFire();
+      fireShown = true;
+    }
+
+    digitalWrite(buzzerPin, HIGH);
+    digitalWrite(relayPin, RELAY_ON);
+
+    // sweep the nozzle left and right
+    for (int pos = 60; pos <= 120; pos += 3) {
+      nozzle.write(pos);
+      delay(25);
+    }
+    for (int pos = 120; pos >= 60; pos -= 3) {
+      nozzle.write(pos);
+      delay(25);
+    }
+  } else {
+    if (fireShown) {
+      showSafe();
+      fireShown = false;
+    }
+
+    digitalWrite(buzzerPin, LOW);
+    digitalWrite(relayPin, RELAY_OFF);
+    nozzle.write(90);        // return to the middle
+    delay(100);
+  }
+}
